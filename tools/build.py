@@ -109,8 +109,9 @@ def font_plan(tsv, allchars):
         'minigame': {ft: srt(static.get(('minigame', ft), set()) | dyn_short) for ft in ('boulder_16', 'Tt2001m__14')},
         # 12-14 음성 자막(tools/ksub_ps2.py)은 게임 중 Tt2001m__14 로 그림 → 자막 글자 보탬
         'ingame': {'Tt2001m__14': srt(set(allchars) | set(ksub_ps2.chars())),
-                   'boulder_16': srt(static.get(('ingame', 'boulder_16'), set())),
-                   'boulder_24': srt(static.get(('ingame', 'boulder_24'), set()))},
+                   # 12-14 실기(t37 옷가게 제목 «□□ - □□□» = 의상 이름, boulder_24): 실행 중 넣는 짧은 글(≤14자)도 보탬
+                   'boulder_16': srt(static.get(('ingame', 'boulder_16'), set()) | dyn_short),
+                   'boulder_24': srt(static.get(('ingame', 'boulder_24'), set()) | dyn_short)},
     }
     return plan
 
@@ -206,7 +207,7 @@ def build_files():
 #   (크래시 스테이트 2개 모두 HUD 힙 top > 끝). 크기 상수 1,751,121 B(0x49d5c28f) → +512 KB 2,275,409 B(0x4a0ae148).
 #   HUD 힙은 Default 힙(게임 중 맨 위 여유 ≈2.4 MB)에서 떼어 옴. 파일 위치 = 주소 - 0xFF000.
 #   (12-14 시험 30) 튜토리얼 문장 조각 그림(텍스처 ≈+330 KB)으로 로딩 중 HUD 힙 끝 여유 −1,342 B 크래시 → 한 번 더 +512 KB 2,799,698 B(0x4a2ae148).
-ELF_PATCH = [(0x168448 - 0xFF000, bytes.fromhex('d549013c8fc22134'), bytes.fromhex('2a4a013c48e12134'))]
+ELF_PATCH = [(0x168448 - 0xFF000, bytes.fromhex('d549013c8fc22134'), bytes.fromhex('3a4a013c48e12134'))]   # HUD 힙 +1 MB +256 KB(시험 37 넘침 −1,342 B, 12-14 밤)
 
 
 # 상주(Persistent, 3번) 힙 = 1 MB × 배율 × 1.9(특수 모드 2.15) — 바이블 E 칸 뒤에 자막 문장(≈110 KB)을 붙여서 +0.2 → 2.1 / 2.35 (docs §20)
