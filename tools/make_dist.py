@@ -4,7 +4,7 @@ r"""배포 묶음 — dist/Simpsons_HitAndRun_PS2_KR_<버전>/ : xdelta + xdelta
 (소울 리버 2 tools/make_dist.py 옮김 — readme 머리 = 하스피 양식, 패치md5 = 결과 ISO md5)"""
 import hashlib, os, shutil, subprocess, sys, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
-VER = 'v0.9'
+VER = 'v0.91'
 NAME = 'Simpsons, The - Hit & Run (USA).iso'
 SRC = os.path.join(r'C:\claude\roms\ps2', NAME)
 OUT = os.path.join(ROOT, 'work', 'out', 'test.iso')
@@ -41,6 +41,11 @@ README = """1개의 트랙으로 이루어진 {name} 의 트랙 1번에 패치�
   직접 적용:
     xdelta.exe -d -s "원본 iso" "{patch}" "결과 iso"
   (Delta Patcher 같은 xdelta3 GUI 도구로 적용해도 됩니다. 원본이 다르면 xdelta 가 적용을 거부합니다.)
+
+
+[ {ver} 에서 바뀐 것 ]
+
+  - 음성 자막을 흰 글자에 검은 테두리로(예전: 흐린 반투명 그림자)
 
 
 [ 바뀌는 것 ]

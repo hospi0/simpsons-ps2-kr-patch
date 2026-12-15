@@ -38,7 +38,11 @@ SCALE = 1.0                               # 폰트 배율(게임 1/s 에 곱함)
 _K = 1.0 / SCALE
 X, Y, LINEH = 249.0 * _K, 72.0 * _K, 16.0    # 배율 뒤 폰트 단위 공간(왼쪽 아래 0, 화면 폭 ≈ 640 단위) · 아랫줄 기준 · 줄 간격(폰트 단위 — 글자와 같이 줄어듦)
 SHDX, SHDY = 2.0, -2.0
-COLOR, SHCOLOR = 0xFFFFFFFF, 0xC0000000   # ARGB — FeText 그림자 실측 0xC0000000
+COLOR, SHCOLOR = 0xFFFFFFFF, 0xFF000000   # ARGB — 글자 흰색 · 테두리 검정(예전 = FeText 그림자 0xC0000000 한 번)
+# ★12-15 하스피 «큐브판처럼 흰 글자 검은 테두리»: 반투명 그림자 1번 → 검은 글자를 여덟 방향으로 깔고 흰 글자(폰트 단위, 1단위 = PS2 1.285 px)
+OUTR = 1.1
+OUTLINE = [(-OUTR, 0), (OUTR, 0), (0, -OUTR), (0, OUTR)] + [(x * OUTR * .75, y * OUTR * .75) for x in (-1, 1) for y in (-1, 1)]
+OUTTAB = 0x43f700                         # 방향 표 8×(x, y) float — 코드(0x43ec00~)와 DATA(0x43f800) 사이
 FLAGS = 1                                 # DisplayText 플래그(1 = 가로 가운데 — 미션 목표 실측)
 WRAP = int(440 * _K)                      # 한 줄 최대 폭(폰트 단위) — 예전 화면 폭(440/498)과 같은 자리
 MAXLINES = 3
@@ -214,7 +218,7 @@ def strip_comments(src):
 
 
 def asm_source(suboff):
-    c = dict(DATA=DATA, TABLE=TABLE, DH=hi(DATA), DL=lo(DATA))
+    c = dict(DATA=DATA, TABLE=TABLE, DH=hi(DATA), DL=lo(DATA), OH=hi(OUTTAB), OL=lo(OUTTAB))
     return r'''
 .set noreorder
 # ── 훅 1 입구: FePage::Display 0x2f80d0 (층마다 걸린 변환을 피해 페이지 단계 — 시험 11 튜토리얼 화면 밖) ──
@@ -511,14 +515,18 @@ ks_draw:
   mtc1 $zero, $f14
   jal 0x329800
   move $a0, $s6
-  # 그림자
+  # 테두리: 검은 글자를 여덟 방향으로(표 OUTTAB)
   lw $a1, 0x18($s0)
   bal setcol
   nop
+  lui $s2, %(OH)d
+  addiu $s2, $s2, %(OL)d
+  addiu $s1, $zero, 8
+kd_ring:
   bal rc_push
   nop
-  lwc1 $f12, 0x1c($s0)
-  lwc1 $f13, 0x20($s0)
+  lwc1 $f12, 0($s2)
+  lwc1 $f13, 4($s2)
   mtc1 $zero, $f14
   jal 0x329800
   move $a0, $s6
@@ -526,6 +534,9 @@ ks_draw:
   nop
   bal rc_pop
   nop
+  addiu $s1, $s1, -1
+  bnez $s1, kd_ring
+  addiu $s2, $s2, 8
   # 본문
   lw $a1, 0x14($s0)
   bal setcol
@@ -721,7 +732,7 @@ def assemble(suboff):
         if (w >> 26) == 3:   # jal — 절대 주소만 허용(게임 함수), 우리 코드 안으로 jal 금지
             t = (w & 0x3ffffff) << 2
             if CODE <= t < DATA: sys.exit('⛔ 내부 jal 0x%X — bal 로' % t)
-    if CODE + len(code) > DATA: sys.exit('⛔ 코드가 DATA 를 넘침 %d B' % len(code))
+    if CODE + len(code) > OUTTAB: sys.exit('⛔ 코드가 방향 표 자리를 넘침 %d B' % len(code))
     return code
 
 
@@ -755,7 +766,8 @@ def elf_patches(elf, tab, suboff):
     e_layer, e_text = labels()
     blk = data_head(len(tab) // 8, suboff) + tab
     out = []
-    for va, data in ((CODE, code), (DATA, blk)):
+    ring = b''.join(struct.pack('<ff', x, y) for x, y in OUTLINE); assert len(ring) == 64 and OUTTAB + 64 <= DATA
+    for va, data in ((CODE, code), (OUTTAB, ring), (DATA, blk)):
         fo = va - ELF_DELTA
         assert elf[fo:fo + len(data)] == bytes(len(data)), '빈 구역이 0 이 아님 0x%X' % va
         out.append((fo, bytes(len(data)), data))
